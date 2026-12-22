@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: product
+  namespace: apdev
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: product
+  template:
+    metadata:
+      labels:
+        app: product
+    spec:
+      serviceAccountName: product-sa
+      containers:
+      - name: product
+        image: <PRODUCT_IMAGE>
+        ports:
+        - containerPort: 8080
+        resources:
+          requests:
+            cpu: 250m
+            memory: 256Mi
+        env:
+        - name: MYSQL_USER
+          value: "admin"
+        - name: MYSQL_PASSWORD
+          value: "<DB_PASSWORD>"
+        - name: MYSQL_HOST
+          value: "<PROXY_ENDPOINT>"
+        - name: MYSQL_PORT
+          value: "3306"
+        - name: MYSQL_DBNAME
+          value: "dev"
+        - name: S3_BUCKET
+          value: "<IMAGES_BUCKET>"
+        - name: AWS_REGION
+          value: "ap-northeast-2"
+        livenessProbe:
+          httpGet:
+            path: /healthcheck
+            port: 8080
+          initialDelaySeconds: 15
+          periodSeconds: 10
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /healthcheck
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          failureThreshold: 3
+        lifecycle:
+          preStop:
+            exec:
+              command: ["/bin/sh", "-c", "sleep 5"]
+      terminationGracePeriodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: product-svc
+  namespace: apdev
+spec:
+  selector:
+    app: product
+  ports:
+  - port: 80
+    targetPort: 8080
+  type: ClusterIP
